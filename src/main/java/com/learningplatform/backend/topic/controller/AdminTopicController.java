@@ -5,6 +5,9 @@ import java.util.List;
 
 import com.learningplatform.backend.topic.dto.TopicDto;
 import com.learningplatform.backend.topic.dto.TopicMutationRequest;
+import com.learningplatform.backend.topic.dto.TopicModuleProgressDto;
+import com.learningplatform.backend.topic.model.IncompleteModuleStatus;
+import com.learningplatform.backend.topic.service.TopicModuleProgressService;
 import com.learningplatform.backend.topic.service.TopicService;
 import org.springframework.context.annotation.Profile;
 import org.springframework.http.ResponseEntity;
@@ -14,6 +17,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -21,14 +25,27 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/admin")
 public class AdminTopicController {
     private final TopicService topics;
+    private final TopicModuleProgressService progress;
 
-    public AdminTopicController(TopicService topics) {
+    public AdminTopicController(TopicService topics, TopicModuleProgressService progress) {
         this.topics = topics;
+        this.progress = progress;
     }
 
     @GetMapping("/topics")
     public List<TopicDto> list() {
         return topics.getAllForAdmin();
+    }
+
+    @GetMapping("/topics/progress")
+    public List<TopicModuleProgressDto> getProgress() {
+        return progress.getAllForAdmin();
+    }
+
+    @GetMapping("/topics/{id}/module-progress")
+    public List<String> getIncompleteServiceNames(
+            @PathVariable Long id, @RequestParam IncompleteModuleStatus status) {
+        return progress.getIncompleteServiceNames(id, status);
     }
 
     @PostMapping("/categories/{categoryId}/topics")
