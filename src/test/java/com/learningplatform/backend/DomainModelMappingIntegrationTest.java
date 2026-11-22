@@ -241,6 +241,36 @@ class DomainModelMappingIntegrationTest {
     }
 
     @Test
+    void topicKnowledgeCountsShowAllModulesWithoutReadingEachMenu() throws Exception {
+        // Both visible Modules must be present; an empty Module has a verified zero.
+        mockMvc.perform(get("/api/v1/topics/10/knowledge-counts?lang=vi"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.languageCode").value("vi"))
+                .andExpect(jsonPath("$.counts.java-stream-api").value(1))
+                .andExpect(jsonPath("$.counts.java-collections").value(0));
+
+        // Missing translations cannot inherit the Vietnamese number.
+        mockMvc.perform(get("/api/v1/topics/10/knowledge-counts?lang=en"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.counts.java-stream-api").value(0));
+
+        jdbc.update("update MODULE_KNOWLEDGE_LANGUAGE set STATUS = 'DRAFT' where KNOWLEDGE_ID = 800");
+        mockMvc.perform(get("/api/v1/topics/10/knowledge-counts?lang=vi"))
+                .andExpect(jsonPath("$.counts.java-stream-api").value(0));
+        jdbc.update("update MODULE_KNOWLEDGE_LANGUAGE set STATUS = 'WRITTEN', CONTENT = '   ' where KNOWLEDGE_ID = 800");
+        mockMvc.perform(get("/api/v1/topics/10/knowledge-counts?lang=vi"))
+                .andExpect(jsonPath("$.counts.java-stream-api").value(0));
+
+        jdbc.update("update MODULE_KNOWLEDGE_LANGUAGE set CONTENT = '# Stream' where KNOWLEDGE_ID = 800");
+        mockMvc.perform(get("/api/v1/topics/10/knowledge-counts?lang=vi"))
+                .andExpect(jsonPath("$.counts.java-stream-api").value(1));
+
+        jdbc.update("update TOPIC set STATUS = 'HIDDEN' where ID = 10");
+        mockMvc.perform(get("/api/v1/topics/10/knowledge-counts?lang=vi"))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
     void securityAllowsAnonymousRequestsAndCorsPreflight() throws Exception {
         mockMvc.perform(get("/api/v1/topics"))
                 .andExpect(status().isOk());
