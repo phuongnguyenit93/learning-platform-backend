@@ -10,11 +10,9 @@ import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 import com.learningplatform.backend.shared.persistence.NumericBooleanConverter;
 import org.hibernate.annotations.Check;
-import org.hibernate.annotations.Immutable;
 
 /** Core identity and metadata of a learning module. Placement is owned by topic. */
 @Entity
-@Immutable
 @Check(constraints = "IS_ACTIVE IN (0, 1)")
 @Table(name = "MODULE", uniqueConstraints = {
         @UniqueConstraint(name = "UQ_MODULE_SERVICE_NAME", columnNames = "SERVICE_NAME"),
@@ -47,6 +45,12 @@ public class LearningModule {
     private Boolean active;
 
     protected LearningModule() {
+    }
+
+    /** Editing display metadata never changes the stable SERVICE_NAME or Module ID. */
+    public void editNameAndSlug(String name, String slug) {
+        this.name = name;
+        this.slug = slug;
     }
 
     public Long getId() { return id; }

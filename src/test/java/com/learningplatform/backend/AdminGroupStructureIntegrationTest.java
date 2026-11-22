@@ -183,6 +183,109 @@ class AdminGroupStructureIntegrationTest {
                 .andExpect(status().isBadRequest());
     }
 
+    @Test
+    void editModuleMetadataRequiresAdminCsrfAndFreshRevisionWithoutMovingPlacement() throws Exception {
+        String original = snapshot().get("revision").asText();
+        String updated = json.writeValueAsString(Map.of(
+                "name", "Renamed module", "slug", "renamed-module", "revision", original));
+
+        mvc.perform(put("/api/admin/module-placements/300/module").with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content(updated))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(put("/api/admin/module-placements/300/module").with(asUser()).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content(updated))
+                .andExpect(status().isForbidden());
+        mvc.perform(put("/api/admin/module-placements/300/module").with(asAdmin())
+                .contentType(MediaType.APPLICATION_JSON).content(updated))
+                .andExpect(status().isForbidden());
+
+        mvc.perform(put("/api/admin/module-placements/300/module").with(asAdmin()).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content(updated))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.moduleId").value(100))
+                .andExpect(jsonPath("$.placementId").value(300))
+                .andExpect(jsonPath("$.topicId").value(60))
+                .andExpect(jsonPath("$.name").value("Renamed module"))
+                .andExpect(jsonPath("$.slug").value("renamed-module"));
+        assertNotEquals(original, snapshot().get("revision").asText());
+        assertEquals("MODULE_A", jdbc.queryForObject("select SERVICE_NAME from MODULE where ID=100", String.class));
+        assertEquals(200L, jdbc.queryForObject("select GROUP_ID from TOPIC_GROUP_MODULE where ID=300", Long.class));
+        assertEquals(2, jdbc.queryForObject("select SORT_ORDER from TOPIC_GROUP_MODULE where ID=300", Integer.class));
+        assertEquals(1, jdbc.queryForObject("select IS_ACTIVE from MODULE where ID=100", Integer.class));
+        mvc.perform(get("/api/v1/topics/60/structure"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.root.children[0].children[0].name").value("Renamed module"))
+                .andExpect(jsonPath("$.root.children[0].children[0].slug").value("renamed-module"));
+        mvc.perform(get("/api/v1/modules/renamed-module"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.serviceName").value("MODULE_A"));
+        mvc.perform(get("/api/v1/modules/module-a"))
+                .andExpect(status().isNotFound());
+
+        mvc.perform(put("/api/admin/module-placements/300/module").with(asAdmin()).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content(updated))
+                .andExpect(status().isConflict());
+        assertEquals("renamed-module", jdbc.queryForObject("select SLUG from MODULE where ID=100", String.class));
+    }
+
+    @Test
+    void moduleSlugConflictsInvalidPayloadsAndInactiveEditsNeverChangeMetadata() throws Exception {
+        jdbc.update("insert into MODULE (ID, SERVICE_NAME, SLUG, NAME, IS_ACTIVE) values (102, 'MODULE_OTHER', 'another-topic-module', 'Other', 1)");
+        jdbc.update("insert into TOPIC_GROUP_MODULE (ID, GROUP_ID, MODULE_ID, SORT_ORDER, IS_ACTIVE) values (302, 202, 102, 1, 1)");
+        entityManager.flush();
+        entityManager.clear();
+
+        String revision = snapshot().get("revision").asText();
+        for (String slug : List.of("module-b", "another-topic-module", "group-a")) {
+            mvc.perform(put("/api/admin/module-placements/300/module").with(asAdmin()).with(csrf())
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(json.writeValueAsString(Map.of(
+                            "name", "Unsafe", "slug", slug, "revision", revision))))
+                    .andExpect(status().isConflict());
+        }
+        for (String slug : List.of("Bad Slug", "Bad_SLUG", "bad/slug")) {
+            mvc.perform(put("/api/admin/module-placements/300/module").with(asAdmin()).with(csrf())
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(json.writeValueAsString(Map.of(
+                            "name", "Unsafe", "slug", slug, "revision", revision))))
+                    .andExpect(status().isBadRequest());
+        }
+        mvc.perform(put("/api/admin/module-placements/99999/module").with(asAdmin()).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsString(Map.of("name", "Invalid", "slug", "invalid", "revision", revision))))
+                .andExpect(status().isNotFound());
+        assertEquals("Module A", jdbc.queryForObject("select NAME from MODULE where ID=100", String.class));
+        assertEquals("module-a", jdbc.queryForObject("select SLUG from MODULE where ID=100", String.class));
+
+        // Inactive placements remain editable to admins, without changing their active flag.
+        mvc.perform(put("/api/admin/module-placements/301/module").with(asAdmin()).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsString(Map.of(
+                        "name", "Inactive renamed", "slug", "inactive-renamed", "revision", revision))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.moduleId").value(101));
+        assertEquals(0, jdbc.queryForObject("select IS_ACTIVE from MODULE where ID=101", Integer.class));
+        assertEquals(0, jdbc.queryForObject("select IS_ACTIVE from TOPIC_GROUP_MODULE where ID=301", Integer.class));
+
+        // MODULE.SLUG is VARCHAR2(200): unlike Group slug (150), longer valid
+        // Module slugs must not be rejected or silently truncated.
+        String longSlug = "module-" + "a".repeat(170);
+        String nextRevision = snapshot().get("revision").asText();
+        mvc.perform(put("/api/admin/module-placements/301/module").with(asAdmin()).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsString(Map.of(
+                        "name", "Long slug module", "slug", longSlug, "revision", nextRevision))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.slug").value(longSlug));
+        assertEquals(longSlug, jdbc.queryForObject("select SLUG from MODULE where ID=101", String.class));
+        mvc.perform(put("/api/admin/module-placements/301/module").with(asAdmin()).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsString(Map.of(
+                        "name", "Too long", "slug", "z".repeat(201),
+                        "revision", snapshot().get("revision").asText()))))
+                .andExpect(status().isBadRequest());
+    }
+
     private JsonNode snapshot() throws Exception {
         String data = mvc.perform(get("/api/admin/topics/60/structure").with(asAdmin()))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();

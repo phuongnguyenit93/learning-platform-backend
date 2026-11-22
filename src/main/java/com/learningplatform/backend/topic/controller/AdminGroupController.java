@@ -3,8 +3,10 @@ package com.learningplatform.backend.topic.controller;
 import java.net.URI;
 
 import com.learningplatform.backend.topic.dto.AdminGroupDto;
+import com.learningplatform.backend.topic.dto.AdminModuleDto;
 import com.learningplatform.backend.topic.dto.AdminStructureDto;
 import com.learningplatform.backend.topic.dto.GroupMutationRequest;
+import com.learningplatform.backend.topic.dto.ModuleMutationRequest;
 import com.learningplatform.backend.topic.dto.SaveStructureRequest;
 import com.learningplatform.backend.topic.service.TopicStructureAdminService;
 import org.springframework.context.annotation.Profile;
@@ -43,6 +45,12 @@ public class AdminGroupController {
     @PutMapping("/groups/{groupId}")
     public AdminGroupDto edit(@PathVariable Long groupId, @RequestBody GroupMutationRequest request) {
         return structures.editGroup(groupId, request);
+    }
+
+    @PutMapping("/module-placements/{placementId}/module")
+    public AdminModuleDto editModule(@PathVariable Long placementId,
+            @RequestBody ModuleMutationRequest request) {
+        return structures.editModule(placementId, request);
     }
 
     @PutMapping("/topics/{topicId}/structure")

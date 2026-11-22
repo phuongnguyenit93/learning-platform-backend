@@ -14,18 +14,22 @@ import java.util.Objects;
 import java.util.Set;
 
 import com.learningplatform.backend.topic.dto.AdminGroupDto;
+import com.learningplatform.backend.topic.dto.AdminModuleDto;
 import com.learningplatform.backend.topic.dto.AdminStructureDto;
 import com.learningplatform.backend.topic.dto.AdminStructureNodeDto;
 import com.learningplatform.backend.topic.dto.GroupMutationRequest;
+import com.learningplatform.backend.topic.dto.ModuleMutationRequest;
 import com.learningplatform.backend.topic.dto.SaveStructureRequest;
 import com.learningplatform.backend.topic.dto.StructureMoveNode;
 import com.learningplatform.backend.topic.model.Topic;
 import com.learningplatform.backend.topic.model.TopicGroup;
 import com.learningplatform.backend.topic.model.TopicGroupModule;
+import com.learningplatform.backend.module.core.repository.LearningModuleRepository;
 import com.learningplatform.backend.topic.repository.TopicGroupModuleRepository;
 import com.learningplatform.backend.topic.repository.TopicGroupRepository;
 import com.learningplatform.backend.topic.repository.TopicRepository;
 import org.springframework.context.annotation.Profile;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -41,12 +45,14 @@ public class TopicStructureAdminService {
     private final TopicRepository topics;
     private final TopicGroupRepository groups;
     private final TopicGroupModuleRepository placements;
+    private final LearningModuleRepository modules;
 
     public TopicStructureAdminService(TopicRepository topics, TopicGroupRepository groups,
-            TopicGroupModuleRepository placements) {
+            TopicGroupModuleRepository placements, LearningModuleRepository modules) {
         this.topics = topics;
         this.groups = groups;
         this.placements = placements;
+        this.modules = modules;
     }
 
     @Transactional(readOnly = true)
@@ -96,6 +102,45 @@ public class TopicStructureAdminService {
         existing.edit(name, slug, active);
         groups.flush();
         return toDto(existing);
+    }
+
+    /** The path ID is the MODULE placement ID exposed by the admin tree, not MODULE.ID. */
+    @Transactional
+    public AdminModuleDto editModule(Long placementId, ModuleMutationRequest request) {
+        var initial = placements.findById(placementId)
+                .orElseThrow(() -> notFound("Module placement not found"));
+        Long topicId = initial.getTopicGroup() == null
+                ? initial.getTopic().getId() : initial.getTopicGroup().getTopic().getId();
+        Topic topic = lockTopic(topicId);
+        if (request == null) throw invalid("Module details and revision are required");
+        List<TopicGroup> allGroups = loadGroups(topicId);
+        List<TopicGroupModule> allPlacements = placements.findAllByOwningTopic(topicId);
+        requireRevision(request.revision(), buildSnapshot(topic, allGroups, allPlacements).revision());
+
+        // Never use a client-provided Topic/Module ID, Group, order or active flag.
+        TopicGroupModule placement = allPlacements.stream()
+                .filter(p -> p.getId().equals(placementId)).findFirst()
+                .orElseThrow(() -> notFound("Module placement not found in Topic"));
+        var module = placement.getModule();
+        String name = requiredName(request.name());
+        String slug = requiredModuleSlug(request.slug());
+        if (modules.existsBySlugAndIdNot(slug, module.getId())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Module slug already exists");
+        }
+        for (TopicGroup group : allGroups) {
+            if (slug.equals(group.getSlug())) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "Module slug collides with a Group in Topic");
+            }
+        }
+        module.editNameAndSlug(name, slug);
+        try {
+            modules.flush();
+        } catch (DataIntegrityViolationException violation) {
+            // A concurrent edit in another Topic can race the pre-check, but the
+            // database's global UQ_MODULE_SLUG constraint remains authoritative.
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Module slug already exists", violation);
+        }
+        return new AdminModuleDto(module.getId(), placement.getId(), topicId, name, slug);
     }
 
     /** All node updates run inside exactly one transaction: any failure rolls all of them back. */
@@ -284,6 +329,14 @@ public class TopicStructureAdminService {
         if (value == null || value.isBlank() || value.trim().length() > 150
                 || !value.trim().matches("[a-z0-9]+(?:-[a-z0-9]+)*")) {
             throw invalid("Group slug must use lowercase letters, numbers and hyphens (1-150)");
+        }
+        return value.trim();
+    }
+
+    private static String requiredModuleSlug(String value) {
+        if (value == null || value.isBlank() || value.trim().length() > 200
+                || !value.trim().matches("[a-z0-9]+(?:-[a-z0-9]+)*")) {
+            throw invalid("Module slug must use lowercase letters, numbers and hyphens (1-200)");
         }
         return value.trim();
     }
