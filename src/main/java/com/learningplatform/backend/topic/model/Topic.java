@@ -76,12 +76,13 @@ public class Topic {
         this.iconSvg = null;
     }
 
-    /** Deliberately does not modify ICON_SVG, STATUS, CATEGORY_ID or SORT_ORDER. */
-    public void updateDetails(String code, String slug, String name, String description) {
+    /** Does not modify ICON_SVG, CATEGORY_ID or SORT_ORDER. Null status preserves it. */
+    public void updateDetails(String code, String slug, String name, String description, TopicStatus status) {
         this.code = code;
         this.slug = slug;
         this.name = name;
         this.description = description;
+        if (status != null) this.status = status;
     }
 
     public Long getId() { return id; }

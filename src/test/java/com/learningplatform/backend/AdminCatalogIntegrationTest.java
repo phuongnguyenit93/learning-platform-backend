@@ -107,7 +107,7 @@ class AdminCatalogIntegrationTest {
     }
 
     @Test
-    void adminCanCreateAndEditCategoryAndTopicWithoutOverwritingIconOrStatus() throws Exception {
+    void adminCanCreateAndEditCategoryAndTopicWithoutOverwritingIconOrOmittedStatus() throws Exception {
         mvc.perform(post("/api/admin/categories")
                         .with(oidcLogin().idToken(token -> token.subject("catalog-admin"))).with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
@@ -156,6 +156,48 @@ class AdminCatalogIntegrationTest {
         mvc.perform(get("/api/v1/topics"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$", hasSize(0)));
         assertEquals("HIDDEN", jdbc.queryForObject("select STATUS from TOPIC where ID = ?", String.class, topicId));
+    }
+
+    @Test
+    void adminCanChangeTopicStatusWithoutChangingSvgOrOtherFields() throws Exception {
+        var admin = oidcLogin().idToken(token -> token.subject("catalog-admin"));
+        mvc.perform(post("/api/admin/categories").with(admin).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"code\":\"SECURITY\",\"name\":\"Security\"}"))
+                .andExpect(status().isCreated());
+        Long categoryId = jdbc.queryForObject("select id from CATEGORY where CODE = 'SECURITY'", Long.class);
+        mvc.perform(post("/api/admin/categories/" + categoryId + "/topics")
+                        .with(oidcLogin().idToken(token -> token.subject("catalog-admin"))).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"code\":\"AUTH\",\"slug\":\"authentication\",\"name\":\"Authentication\",\"status\":\"AVAILABLE\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.status").value("COMING_SOON"));
+        Long topicId = jdbc.queryForObject("select id from TOPIC where CODE = 'AUTH'", Long.class);
+        jdbc.update("update TOPIC set ICON_SVG = '<svg></svg>' where ID = ?", topicId);
+        entityManager.clear();
+
+        for (String newStatus : List.of("AVAILABLE", "COMING_SOON", "HIDDEN")) {
+            mvc.perform(put("/api/admin/topics/" + topicId)
+                            .with(oidcLogin().idToken(token -> token.subject("catalog-admin"))).with(csrf())
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"code\":\"AUTH\",\"slug\":\"authentication\",\"name\":\"Authentication\",\"status\":\"" + newStatus + "\"}"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.status").value(newStatus))
+                    .andExpect(jsonPath("$.iconSvg").value("<svg></svg>"));
+            assertEquals(newStatus,
+                    jdbc.queryForObject("select STATUS from TOPIC where ID = ?", String.class, topicId));
+        }
+
+        mvc.perform(put("/api/admin/topics/" + topicId)
+                        .with(oidcLogin().idToken(token -> token.subject("catalog-admin"))).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"code\":\"AUTH\",\"slug\":\"authentication\",\"name\":\"Authentication\",\"status\":\"INVALID\"}"))
+                .andExpect(status().isBadRequest());
+        assertEquals("HIDDEN", jdbc.queryForObject("select STATUS from TOPIC where ID = ?", String.class, topicId));
+        mvc.perform(get("/api/admin/topics")
+                        .with(oidcLogin().idToken(token -> token.subject("catalog-admin"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].status").value("HIDDEN"));
     }
 
     @Test

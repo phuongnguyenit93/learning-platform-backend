@@ -62,7 +62,7 @@ public class TopicService {
         var topic = topics.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Topic not found"));
         validateUnique(code, slug, id);
-        topic.updateDetails(code, slug, name, description);
+        topic.updateDetails(code, slug, name, description, request.status());
         return toDto(topics.saveAndFlush(topic));
     }
 
