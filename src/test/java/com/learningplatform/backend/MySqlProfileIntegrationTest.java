@@ -31,6 +31,9 @@ import org.springframework.transaction.annotation.Transactional;
         "spring.datasource.username=sa",
         "spring.datasource.password=",
         "spring.datasource.driver-class-name=org.h2.Driver",
+        // The production MySQL profile initializes its connection with
+        // SET time_zone, which is not a valid statement on H2.
+        "spring.datasource.hikari.connection-init-sql=",
         "spring.jpa.hibernate.ddl-auto=create-drop",
         "spring.session.jdbc.initialize-schema=always"
 })
