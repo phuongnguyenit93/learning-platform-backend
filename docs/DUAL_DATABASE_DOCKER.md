@@ -135,6 +135,12 @@ It does not copy Compose files to the VM.
 On every push, Actions builds **one** multi-architecture image, deploys and
 checks Oracle first, then deploys MySQL only when `DEPLOY_MYSQL=true`. Without
 that variable, nothing in the workflow starts or updates `backend-mysql`.
+After all enabled backends pass readiness checks, Actions runs
+`sudo -n docker image prune -a -f` on the VM. This removes **all** unused Docker
+images, without retaining a previous version for rollback. Images referenced
+by existing containers (including a MySQL container when rollout is disabled)
+are preserved by Docker. This cleanup does not remove containers or volumes.
+If a backend fails readiness, cleanup is skipped.
 If MySQL opt-in is misconfigured, Actions reports failure after Oracle has
 passed readiness. To turn off future MySQL updates, set the variable to
 `false` or remove it; a previously running MySQL container stays running until

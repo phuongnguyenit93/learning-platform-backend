@@ -75,6 +75,10 @@ By default only the Oracle service is deployed. MySQL requires the repository
 Actions variable `DEPLOY_MYSQL=true`, an operator-created `.mysql-deploy-ready`
 marker and MySQL secrets/schema on the VM. A MySQL failure is reported after
 the Oracle health check has completed.
+After successful readiness checks for all enabled backends, Actions removes
+every Docker image unused by any container via `docker image prune -a -f`.
+It deliberately does **not** retain previous rollback images; on rollback,
+Docker would need to pull the older image from GHCR again.
 
 ## Troubleshooting
 

@@ -139,6 +139,13 @@ jobs:
             sudo -n env BACKEND_IMAGE="$BACKEND_IMAGE" COMPOSE_PROFILES=mysql \
               docker compose -f compose.yaml -f compose.oauth.yaml "$@"
           }
+          prune_unused_images() {
+            # Only after successful readiness checks. Docker keeps images used
+            # by any running or stopped container; no rollback image is kept.
+            # This does not touch volumes, networks, or Docker secrets.
+            echo "Removing unused Docker images from the VM."
+            sudo -n docker image prune -a -f
+          }
 
           # VM Compose files are managed separately. Until they are migrated,
           # keep supporting the existing Oracle service named `backend`.
@@ -188,6 +195,7 @@ jobs:
 
           if [[ "$MYSQL_DEPLOY_ENABLED" != "true" ]]; then
             echo "MySQL rollout is disabled (set repository variable DEPLOY_MYSQL=true to opt in)."
+            prune_unused_images
             exit 0
           fi
 
@@ -217,6 +225,7 @@ jobs:
                 http://127.0.0.1:8081/api/auth/config \
                 | grep -Eq '"googleLoginEnabled"[[:space:]]*:[[:space:]]*true'; then
               echo "MySQL backend is healthy; Google OAuth is enabled."
+              prune_unused_images
               exit 0
             fi
             sleep 4
