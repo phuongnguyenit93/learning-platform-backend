@@ -9,6 +9,8 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Profile;
+import org.springframework.core.env.Environment;
+import org.springframework.core.env.Profiles;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.authorization.AuthorizationDecision;
 import org.springframework.security.config.Customizer;
@@ -65,7 +67,12 @@ public class SecurityConfig {
             AccountService accounts,
             GoogleOidcUserService oidcUsers,
             ClientRegistrationRepository clientRegistrations,
-            @Value("${app.auth.frontend-url}") String frontendUrl) throws Exception {
+            @Value("${app.auth.frontend-url}") String frontendUrl,
+            Environment environment) throws Exception {
+        // Each database owns an independent OAuth session. Returning a MySQL
+        // login to an unmarked URL would immediately switch the UI to Oracle.
+        String authReturnUrl = environment.acceptsProfiles(Profiles.of("mysql"))
+                ? appendQueryParam(frontendUrl, "demoMode") : frontendUrl;
         var authorizationRequestResolver = new DefaultOAuth2AuthorizationRequestResolver(
                 clientRegistrations, "/oauth2/authorization");
         authorizationRequestResolver.setAuthorizationRequestCustomizer(
@@ -94,9 +101,9 @@ public class SecurityConfig {
                                 endpoint.authorizationRequestResolver(authorizationRequestResolver))
                         .userInfoEndpoint(userInfo -> userInfo.oidcUserService(oidcUsers))
                         .successHandler((request, response, authentication) ->
-                                response.sendRedirect(frontendUrl))
+                                response.sendRedirect(authReturnUrl))
                         .failureHandler((request, response, exception) ->
-                                response.sendRedirect(frontendUrl + "/?auth=error")))
+                                response.sendRedirect(appendQueryParam(authReturnUrl, "auth=error"))))
                 .logout(logout -> logout
                         .logoutUrl("/api/auth/logout")
                         .invalidateHttpSession(true)
@@ -105,5 +112,9 @@ public class SecurityConfig {
                         .logoutSuccessHandler((request, response, authentication) ->
                                 response.setStatus(204)))
                 .build();
+    }
+
+    static String appendQueryParam(String url, String param) {
+        return url + (url.contains("?") ? "&" : "?") + param;
     }
 }
