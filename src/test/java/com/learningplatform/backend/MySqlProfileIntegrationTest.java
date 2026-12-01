@@ -3,6 +3,7 @@ package com.learningplatform.backend;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -13,6 +14,10 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
+import jakarta.persistence.EntityManagerFactory;
+import org.hibernate.engine.spi.SessionFactoryImplementor;
+import org.hibernate.persister.entity.AbstractEntityPersister;
+import com.learningplatform.backend.category.model.Category;
 
 /**
  * Verifies the MySQL profile starts all normal JPA, API and OAuth components.
@@ -41,6 +46,15 @@ class MySqlProfileIntegrationTest {
 
     @Autowired private MockMvc mvc;
     @Autowired private JdbcTemplate jdbc;
+    @Autowired private EntityManagerFactory entityManagerFactory;
+
+    @Test
+    void preservesUppercaseTableNamesForMigratedMySqlSchema() {
+        var sessionFactory = entityManagerFactory.unwrap(SessionFactoryImplementor.class);
+        var persister = (AbstractEntityPersister) sessionFactory.getMappingMetamodel()
+                .getEntityDescriptor(Category.class);
+        assertEquals("CATEGORY", persister.getTableName());
+    }
 
     @Test
     void loadsCatalogAndOAuthSecurityInMysqlProfile() throws Exception {
