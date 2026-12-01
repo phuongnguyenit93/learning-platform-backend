@@ -2,6 +2,10 @@
 
 Workflow: `.github/workflows/build-publish.yml`.
 
+The same image can also run a separate, opt-in MySQL backend. Read
+[`DUAL_DATABASE_DOCKER.md`](DUAL_DATABASE_DOCKER.md) before enabling it or
+migrating the legacy `backend` Compose service to `backend-oracle`.
+
 Every push to `main` (or manual **Run workflow**) runs Gradle tests, builds
 and publishes the `linux/amd64` and `linux/arm64` images to GHCR, then deploys
 the **exact** `sha-<commit>` image to the Oracle Ubuntu VM over SSH. Deploy does
@@ -28,7 +32,9 @@ record. The job enforces `StrictHostKeyChecking=yes` and `BatchMode=yes`.
 ## Oracle VM prerequisites
 
 - The working directory is `/opt/learning-platform/backend`.
-- Both `compose.yaml` and `compose.oauth.yaml` already exist there.
+- Both `compose.yaml` and `compose.oauth.yaml` already exist there. The workflow
+  recognizes the legacy `backend` service on VMs that have not received the
+  new Compose files; its replacement is called `backend-oracle`.
 - Existing Oracle datasource and Google OAuth secrets remain at
   `/opt/learning-platform/secrets/` and are mounted by Compose; Actions does
   **not** read or replace them.
@@ -47,8 +53,13 @@ After a successful build, GitHub Actions uses the image
 cd /opt/learning-platform/backend
 sudo -n env BACKEND_IMAGE="ghcr.io/<owner>/<repo>:sha-<commit>" \
   docker compose -f compose.yaml -f compose.oauth.yaml \
-  up -d --pull always --no-deps backend
+  up -d --pull always --no-deps backend-oracle
 ```
+
+The command above is for VMs with the new Compose files. Before migration,
+Actions continues to deploy the legacy service name `backend`. The workflow
+does not replace the old container automatically when the service is renamed;
+the one-time VM migration is documented in `DUAL_DATABASE_DOCKER.md`.
 
 The job verifies both `GET http://127.0.0.1:8080/api/v1/categories`
 (real Oracle-backed request) and `GET http://127.0.0.1:8080/api/auth/config`
@@ -60,6 +71,10 @@ The job deliberately does **not** SSH as root, disable host verification, copy
 Compose files from GitHub, alter VM secret files, or run `docker compose down`.
 Changes to either Compose file in Git must be synchronized to the VM
 separately before they take effect; this automation deploys **backend images**.
+By default only the Oracle service is deployed. MySQL requires the repository
+Actions variable `DEPLOY_MYSQL=true`, an operator-created `.mysql-deploy-ready`
+marker and MySQL secrets/schema on the VM. A MySQL failure is reported after
+the Oracle health check has completed.
 
 ## Troubleshooting
 
@@ -73,5 +88,5 @@ separately before they take effect; this automation deploys **backend images**.
 - `pull access denied`: check GHCR package visibility and Docker registry
   login on the VM.
 - `Backend did not pass the HTTP readiness checks`: inspect
-  `sudo docker compose -f compose.yaml -f compose.oauth.yaml logs --tail=100 backend`
+  `sudo docker compose -f compose.yaml -f compose.oauth.yaml logs --tail=100 backend-oracle`
   on the VM. Do not post logs that include sensitive information.

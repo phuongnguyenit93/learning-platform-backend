@@ -16,7 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
  * queried when the admin opens their details. Nothing loads Markdown into Java.
  */
 @Service
-@Profile("oracle")
+@Profile({"oracle", "mysql"})
 @Transactional(readOnly = true)
 public class TopicModuleProgressService {
 

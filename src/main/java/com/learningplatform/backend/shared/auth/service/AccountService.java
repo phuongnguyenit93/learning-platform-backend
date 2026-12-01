@@ -25,7 +25,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.Optional;
 
 @Service
-@Profile("oracle")
+@Profile({"oracle", "mysql"})
 public class AccountService {
 
     private final AppUserRepository users;

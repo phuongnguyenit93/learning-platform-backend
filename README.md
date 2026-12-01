@@ -1,6 +1,8 @@
 # learning-platform-backend
 
-Backend Java 21 + Spring Boot 4.1.2 cho Learning Platform. Có hai GET API Catalog và một GET API Structure (chỉ đọc từ Oracle khi bật profile `oracle`).
+Backend Java 21 + Spring Boot 4.1.2 cho Learning Platform, sử dụng JPA chung cho Oracle và MySQL. Profile `oracle` và `mysql` sử dụng hai bộ database độc lập nhưng cùng API và nghiệp vụ.
+
+**Triển khai đồng thời hai backend trên một VM:** một Docker image, hai container `backend-oracle` (`127.0.0.1:8080`) và `backend-mysql` (`127.0.0.1:8081`), mỗi container có Docker Secrets riêng. Xem [hướng dẫn triển khai Oracle + MySQL](docs/DUAL_DATABASE_DOCKER.md) và [MySQL schema](sql/mysql/README.md). Oracle chạy mặc định, MySQL bật sau khi provision schema và secrets bằng `--profile mysql`.
 
 ## Chạy local (Windows)
 
@@ -11,8 +13,8 @@ Yêu cầu JDK 21. Sử dụng Gradle Wrapper đi kèm, không cần cài Gradle
 java -jar build\libs\learning-platform-backend.jar
 ```
 
-Để gọi API Catalog, cần bật profile `oracle` và cấu hình kết nối database.
-Ví dụ sau khi đã cấu hình Oracle:
+Để gọi API Catalog, cần bật một trong hai profile `oracle` hoặc `mysql` và cấu hình kết nối database tương ứng.
+Ví dụ khi backend đã kết nối database:
 
 ```powershell
 Invoke-RestMethod http://localhost:8080/api/v1/topics
@@ -24,9 +26,9 @@ Có thể đổi port bằng biến môi trường `PORT`.
 
 - Khi `GOOGLE_AUTH_ENABLED=false` (mặc định), mọi API hiện có vẫn `permitAll()`;
   form login, HTTP Basic và CSRF đang tắt như trước.
-- Khi bật Google login với profile `oracle` và Google Client ID/Secret, Spring
+- Khi bật Google login với profile `oracle` hoặc `mysql` và Google Client ID/Secret, Spring
   Security xác minh OIDC, tự tạo `APP_USER` với role `USER`, sử dụng Spring
-  Session JDBC trong Oracle. `/api/admin/**` kiểm tra role `ADMIN` hiện tại
+  Session JDBC trong database tương ứng. `/api/admin/**` kiểm tra role `ADMIN` hiện tại
   trong DB ở từng request; các API học tập hiện có vẫn công khai.
 - Session cookie có `HttpOnly`, `Secure`, `SameSite=Lax`. CSRF được bật khi
   OAuth hoạt động; FE lấy token tại `GET /api/auth/csrf` trước khi POST logout.
@@ -48,7 +50,7 @@ docker build -t learning-platform-backend:local .
 docker run --rm -p 8080:8080 learning-platform-backend:local
 ```
 
-Khi chạy với profile `oracle` và database đã kết nối, dùng `/api/v1/topics` để kiểm tra API. Base image `eclipse-temurin:21-jre` hỗ trợ ARM64 (Oracle Ampere A1) và x86_64; khi build image trên GitHub Actions cần chọn kiến trúc phù hợp với VPS.
+Khi chạy với profile database đã kết nối, dùng `/api/v1/topics` để kiểm tra API. Base image `eclipse-temurin:21-jre` hỗ trợ ARM64 (Oracle Ampere A1) và x86_64; khi build image trên GitHub Actions cần chọn kiến trúc phù hợp với VPS.
 
 Khi triển khai lên Oracle VPS, chỉ nên cho phép truy cập từ Internet qua HTTPS/reverse proxy; Spring Boot có thể lắng nghe nội bộ ở cổng 8080.
 
@@ -159,7 +161,7 @@ Chỉ xóa container cũ sau khi kiểm tra backend mới hoạt động. Khi th
 
 **Giới hạn bảo mật cần hiểu:** đây là *Docker Compose file-backed secrets* cho một VPS, không phải `docker secret create` của Docker Swarm. Dữ liệu bí mật vẫn tồn tại dưới dạng file trên ổ đĩa host, được hạn chế bằng quyền filesystem; người có quyền root/Docker trên VPS vẫn có thể đọc được. Nếu cần secret được quản lý và mã hóa bởi Swarm hoặc secret manager, phải triển khai theo cơ chế khác.
 
-Khi không bật profile `oracle`, ứng dụng chạy không cần database hoặc các file secrets, nhưng không có endpoint Catalog. Khi bật `oracle` mà không có datasource hợp lệ, Spring Boot sẽ không kết nối thành công; `ddl-auto: none` ngăn Hibernate tạo hay sửa bảng.
+Khi không bật cả `oracle` lẫn `mysql`, ứng dụng chạy không cần database hoặc các file secrets, nhưng không có endpoint Catalog. Khi bật một profile mà datasource không hợp lệ, Spring Boot sẽ không kết nối thành công; `ddl-auto: none` ngăn Hibernate tạo hay sửa bảng.
 
 ### Read endpoints
 

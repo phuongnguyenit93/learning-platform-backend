@@ -21,7 +21,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
-@Profile("oracle")
+@Profile({"oracle", "mysql"})
 @RequestMapping("/api/admin")
 public class AdminTopicController {
     private final TopicService topics;

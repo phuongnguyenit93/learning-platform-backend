@@ -14,7 +14,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
-@Profile("oracle")
+@Profile({"oracle", "mysql"})
 @RequestMapping("/api/v1/modules")
 @CrossOrigin(origins = {
         "https://nguyendodinhphuong.name.vn",

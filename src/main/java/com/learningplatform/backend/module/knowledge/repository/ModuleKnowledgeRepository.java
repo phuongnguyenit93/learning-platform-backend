@@ -16,19 +16,20 @@ public interface ModuleKnowledgeRepository extends Repository<ModuleKnowledge, L
     Optional<ModuleKnowledge> findByIdAndActiveTrue(Long id);
 
     /**
-     * Read-only Oracle/H2 scalar projection for public lesson availability.
+     * Read-only scalar projection for public lesson availability.
      * A WRITTEN lesson needs nonblank Markdown and valid difficulty, not QA
      * metadata. The summary flag is independent of publication readiness.
-     * REGEXP_LIKE checks CLOBs in DB without fetching them into the JVM.
+     * Bind the regex as a parameter so backslashes are not interpreted by
+     * MySQL SQL string-literal parsing. Oracle and H2 receive the same pattern.
      */
     @Query(value = """
             select menu.ID as menuId, knowledge.ID as knowledgeId,
                    knowledge.DIFFICULT as difficulty,
                    case when knowledge.DIFFICULT is not null
                          and translation.STATUS = 'WRITTEN'
-                         and REGEXP_LIKE(translation.CONTENT, '\\S')
+                         and REGEXP_LIKE(translation.CONTENT, :nonWhitespacePattern)
                         then 1 else 0 end as available,
-                   case when REGEXP_LIKE(translation.SUMMARY, '\\S')
+                   case when REGEXP_LIKE(translation.SUMMARY, :nonWhitespacePattern)
                         then 1 else 0 end as hasSummary
             from MODULE_MENU menu
             left join MODULE_KNOWLEDGE knowledge
@@ -41,9 +42,15 @@ public interface ModuleKnowledgeRepository extends Repository<ModuleKnowledge, L
               and menu.NODE_TYPE = 'SECTION'
               and menu.IS_ACTIVE = 1
             """, nativeQuery = true)
-    List<KnowledgeAvailability> findAvailabilityBySectionIdsAndLanguage(
+    List<KnowledgeAvailability> findAvailabilityBySectionIdsAndLanguageWithPattern(
             @Param("sectionIds") List<Long> sectionIds,
-            @Param("languageCode") String languageCode);
+            @Param("languageCode") String languageCode,
+            @Param("nonWhitespacePattern") String nonWhitespacePattern);
+
+    default List<KnowledgeAvailability> findAvailabilityBySectionIdsAndLanguage(
+            List<Long> sectionIds, String languageCode) {
+        return findAvailabilityBySectionIdsAndLanguageWithPattern(sectionIds, languageCode, "\\S");
+    }
 
     interface KnowledgeAvailability {
         Long getMenuId();

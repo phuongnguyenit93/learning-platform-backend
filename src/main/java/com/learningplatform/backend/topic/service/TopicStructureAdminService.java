@@ -37,7 +37,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 /** Only /api/admin routes call this service. Mutations serialize on the Topic row. */
 @Service
-@Profile("oracle")
+@Profile({"oracle", "mysql"})
 public class TopicStructureAdminService {
 
     private static final int MAX_DEPTH = 64;

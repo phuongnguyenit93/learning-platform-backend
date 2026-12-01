@@ -40,7 +40,7 @@ public class ModuleOverview {
     private Language language;
 
     @Lob
-    @Column(name = "CONTENT", nullable = false, columnDefinition = "CLOB")
+    @Column(name = "CONTENT", nullable = false)
     private String content;
 
     protected ModuleOverview() {

@@ -22,7 +22,7 @@ import org.springframework.web.server.ResponseStatusException;
  * placement and enforces the same visibility rules for every Module API.
  */
 @Service
-@Profile("oracle")
+@Profile({"oracle", "mysql"})
 @Transactional(readOnly = true)
 public class ModuleCoreService {
 

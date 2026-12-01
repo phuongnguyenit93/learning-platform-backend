@@ -1,10 +1,10 @@
 name: learning-platform-backend
 
-# Single-host Docker Compose deployment for the Oracle A1 VPS.
-# The secret VALUES never appear in this file, environment variables, or image.
-# The source files live outside the Git checkout on the VPS.
+# One image, two isolated runtime containers on the Oracle A1 VPS.
+# Oracle starts by default; MySQL requires the explicit `mysql` Compose profile.
+# Datasource credentials stay in file-backed Docker Compose secrets on the VPS.
 services:
-  backend:
+  backend-oracle:
     image: ${BACKEND_IMAGE:-ghcr.io/phuongnguyenit93/learning-platform-backend:latest}
     restart: unless-stopped
     ports:
@@ -16,6 +16,24 @@ services:
       - spring.datasource.username
       - spring.datasource.password
 
+  backend-mysql:
+    profiles:
+      - mysql
+    image: ${BACKEND_IMAGE:-ghcr.io/phuongnguyenit93/learning-platform-backend:latest}
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8081:8080"
+    environment:
+      SPRING_PROFILES_ACTIVE: mysql
+    secrets:
+      # Only the mounted filenames are shared: each backend has separate host files.
+      - source: mysql.spring.datasource.url
+        target: spring.datasource.url
+      - source: mysql.spring.datasource.username
+        target: spring.datasource.username
+      - source: mysql.spring.datasource.password
+        target: spring.datasource.password
+
 secrets:
   spring.datasource.url:
     file: ${LEARNING_SECRETS_DIR:-/opt/learning-platform/secrets}/spring.datasource.url
@@ -23,3 +41,9 @@ secrets:
     file: ${LEARNING_SECRETS_DIR:-/opt/learning-platform/secrets}/spring.datasource.username
   spring.datasource.password:
     file: ${LEARNING_SECRETS_DIR:-/opt/learning-platform/secrets}/spring.datasource.password
+  mysql.spring.datasource.url:
+    file: ${LEARNING_MYSQL_SECRETS_DIR:-/opt/learning-platform/secrets/mysql}/spring.datasource.url
+  mysql.spring.datasource.username:
+    file: ${LEARNING_MYSQL_SECRETS_DIR:-/opt/learning-platform/secrets/mysql}/spring.datasource.username
+  mysql.spring.datasource.password:
+    file: ${LEARNING_MYSQL_SECRETS_DIR:-/opt/learning-platform/secrets/mysql}/spring.datasource.password

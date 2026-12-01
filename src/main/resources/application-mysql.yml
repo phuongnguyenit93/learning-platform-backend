@@ -1,0 +1,17 @@
+# Same domain model and repositories, with a MySQL 8+ datasource and schema.
+spring:
+  config:
+    import: optional:configtree:/run/secrets/
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    hikari:
+      maximum-pool-size: 5
+      minimum-idle: 0
+      # Oracle timestamps retain their offsets; MySQL DATETIME stores UTC values.
+      connection-init-sql: "SET time_zone = '+00:00'"
+  jpa:
+    hibernate:
+      ddl-auto: none
+    open-in-view: false
+    properties:
+      hibernate.jdbc.time_zone: UTC

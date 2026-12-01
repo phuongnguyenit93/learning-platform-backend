@@ -1,10 +1,18 @@
 # Opt-in overlay: use only after Google OAuth credentials have been installed.
 # docker compose -f compose.yaml -f compose.oauth.yaml up -d
 services:
-  backend:
+  backend-oracle:
     environment:
       GOOGLE_AUTH_ENABLED: "true"
     secrets:
+      - spring.security.oauth2.client.registration.google.client-id
+      - spring.security.oauth2.client.registration.google.client-secret
+
+  backend-mysql:
+    environment:
+      GOOGLE_AUTH_ENABLED: "true"
+    secrets:
+      # The OAuth client is shared; each database stores its own users/sessions.
       - spring.security.oauth2.client.registration.google.client-id
       - spring.security.oauth2.client.registration.google.client-secret
 

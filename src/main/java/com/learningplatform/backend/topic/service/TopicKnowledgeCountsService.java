@@ -24,7 +24,7 @@ import org.springframework.web.server.ResponseStatusException;
  * without transferring any Markdown CLOB to the application.
  */
 @Service
-@Profile("oracle")
+@Profile({"oracle", "mysql"})
 @Transactional(readOnly = true)
 public class TopicKnowledgeCountsService {
 
@@ -47,7 +47,7 @@ public class TopicKnowledgeCountsService {
                  ON k.MENU_ID = section.ID AND k.IS_ACTIVE = 1 AND k.DIFFICULT IS NOT NULL
             JOIN MODULE_KNOWLEDGE_LANGUAGE tr
                  ON tr.KNOWLEDGE_ID = k.ID AND tr.LANGUAGE_CODE = ?
-                AND tr.STATUS = 'WRITTEN' AND REGEXP_LIKE(tr.CONTENT, '\\S')
+                AND tr.STATUS = 'WRITTEN' AND REGEXP_LIKE(tr.CONTENT, ?)
             WHERE m.IS_ACTIVE = 1 AND m.SLUG IN (%s)
             GROUP BY m.SLUG
             """;
@@ -81,6 +81,8 @@ public class TopicKnowledgeCountsService {
             bindings.add(languageCode);
             bindings.add(languageCode);
             bindings.add(languageCode);
+            // PreparedStatement avoids different SQL backslash escaping in MySQL.
+            bindings.add("\\S");
             bindings.addAll(batch);
             jdbc.query(COUNTS_SQL.formatted(placeholders), rs -> {
                 counts.put(rs.getString("MODULE_SLUG"), rs.getLong("LESSON_COUNT"));

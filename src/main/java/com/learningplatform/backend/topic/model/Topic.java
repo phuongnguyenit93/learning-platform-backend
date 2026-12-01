@@ -49,9 +49,9 @@ public class Topic {
     @Column(name = "DESCRIPTION", length = 500)
     private String description;
 
-    // Oracle currently allows ICON_SVG to be NULL; preserve that runtime schema.
+    // Each dialect maps this large text column to its native LOB type.
     @Lob
-    @Column(name = "ICON_SVG", columnDefinition = "CLOB")
+    @Column(name = "ICON_SVG")
     private String iconSvg;
 
     @Enumerated(EnumType.STRING)

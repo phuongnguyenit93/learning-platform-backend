@@ -29,7 +29,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 /** Chapter-scoped comparison of published lesson metadata without loading CLOBs. */
 @Service
-@Profile("oracle")
+@Profile({"oracle", "mysql"})
 @Transactional(readOnly = true)
 public class ModuleChapterInsightsService {
 

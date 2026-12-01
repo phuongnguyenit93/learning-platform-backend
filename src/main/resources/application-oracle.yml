@@ -1,0 +1,13 @@
+# Oracle production profile. Database credentials are mounted by Compose as files.
+spring:
+  config:
+    import: optional:configtree:/run/secrets/
+  datasource:
+    driver-class-name: oracle.jdbc.OracleDriver
+    hikari:
+      maximum-pool-size: 5
+      minimum-idle: 0
+  jpa:
+    hibernate:
+      ddl-auto: none
+    open-in-view: false

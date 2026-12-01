@@ -4,7 +4,7 @@ spring:
   session:
     timeout: 30d
     jdbc:
-      # Oracle schema is managed manually by sql/22_authentication.sql.
+      # Each database profile owns its own schema, including Spring Session tables.
       initialize-schema: never
 
 server:
@@ -27,31 +27,11 @@ app:
       enabled: ${GOOGLE_AUTH_ENABLED:false}
     frontend-url: ${AUTH_FRONTEND_URL:https://nguyendodinhphuong.name.vn}
 
-# Keep the Oracle-backed catalog opt-in; without this profile, the app
-# starts without a database connection and exposes no catalog endpoints.
+# Without a database profile, the app starts without a datasource or catalog APIs.
 ---
 spring:
   config:
     activate:
-      on-profile: "!oracle"
+      on-profile: "!oracle & !mysql"
   autoconfigure:
     exclude: org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration
-
----
-spring:
-  config:
-    activate:
-      on-profile: oracle
-    # Compose grants read-only files under /run/secrets/. Each filename
-    # (spring.datasource.url, .username, .password) becomes a Spring property.
-    # Optional keeps local H2 tests working without production secrets.
-    import: optional:configtree:/run/secrets/
-  datasource:
-    driver-class-name: oracle.jdbc.OracleDriver
-    hikari:
-      maximum-pool-size: 5
-      minimum-idle: 0
-  jpa:
-    hibernate:
-      ddl-auto: none
-    open-in-view: false

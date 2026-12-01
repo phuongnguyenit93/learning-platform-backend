@@ -30,7 +30,7 @@ import org.springframework.web.server.ResponseStatusException;
  * summary LOB columns. An untranslated node is not displayed in another locale.
  */
 @Service
-@Profile("oracle")
+@Profile({"oracle", "mysql"})
 @Transactional(readOnly = true)
 public class ModuleMenuService {
 

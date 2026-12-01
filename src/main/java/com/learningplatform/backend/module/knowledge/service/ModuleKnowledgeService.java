@@ -21,7 +21,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 /** Returns WRITTEN Markdown lessons even when optional QA metadata is missing. */
 @Service
-@Profile("oracle")
+@Profile({"oracle", "mysql"})
 @Transactional(readOnly = true)
 public class ModuleKnowledgeService {
 

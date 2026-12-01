@@ -37,7 +37,7 @@ public class ModuleKnowledgeLanguage {
     private Language language;
 
     @Lob
-    @Column(name = "CONTENT", columnDefinition = "CLOB")
+    @Column(name = "CONTENT")
     private String content;
 
     @Column(name = "STATUS", length = 30)
@@ -56,7 +56,7 @@ public class ModuleKnowledgeLanguage {
     private String applicationValue;
 
     @Lob
-    @Column(name = "SUMMARY", columnDefinition = "CLOB")
+    @Column(name = "SUMMARY")
     private String summary;
 
     protected ModuleKnowledgeLanguage() {

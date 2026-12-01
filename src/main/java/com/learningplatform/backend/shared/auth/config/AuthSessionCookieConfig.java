@@ -8,7 +8,7 @@ import org.springframework.session.web.http.CookieSerializer;
 import org.springframework.session.web.http.DefaultCookieSerializer;
 
 @Configuration
-@Profile("oracle")
+@Profile({"oracle", "mysql"})
 @ConditionalOnProperty(name = "app.auth.google.enabled", havingValue = "true")
 public class AuthSessionCookieConfig {
 
